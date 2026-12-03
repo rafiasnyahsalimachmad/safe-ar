@@ -1,295 +1,252 @@
 
 import sys
-import json
-from pathlib import Path
-
 import cv2
 import joblib
-import mediapipe as mp
 import numpy as np
-import pandas as pd
+import mediapipe as mp
 
-# ==========================================
-# 1. PATH DAN KONFIGURASI
-# ==========================================
+from pathlib import Path
 
+# Atur lokasi folder dan file yang dibutuhkan
 AI_DIR = Path(__file__).resolve().parent
+MODEL_DIR = AI_DIR / "models"
+DATASET_DIR = AI_DIR / "dataset" / "processed"
 
-MODEL_PATH = AI_DIR / "models" / "gesture_classifier.joblib"
-TASK_PATH = AI_DIR / "models" / "hand_landmarker.task"
-SCHEMA_PATH = AI_DIR / "dataset" / "processed" / "feature_schema.json"
-
-# Lokasi feature_extractor.py
-RESULTS_DIR = AI_DIR / "results"
-sys.path.insert(0, str(RESULTS_DIR))
+sys.path.insert(0, str(AI_DIR))
 
 from feature_extractor import normalize_landmarks
+from gesture_stabilizer import GestureStabilizer
 
-MIN_CONFIDENCE = 0.60
-CAMERA_INDEX = 0
 
-# ==========================================
-# 2. LOAD MODEL
-# ==========================================
+MODEL_PATH = MODEL_DIR / "gesture_classifier.joblib"
+TASK_PATH = MODEL_DIR / "hand_landmarker.task"
+SCHEMA_PATH = DATASET_DIR / "feature_schema.json"
 
-print("Memuat model Random Forest...")
+CONFIDENCE_THRESHOLD = 0.60
 
-if not MODEL_PATH.exists():
-    raise FileNotFoundError(f"Model tidak ditemukan: {MODEL_PATH}")
 
-if not TASK_PATH.exists():
-    raise FileNotFoundError(f"MediaPipe model tidak ditemukan: {TASK_PATH}")
+# Periksa file sebelum program dijalankan
+for path in [MODEL_PATH, TASK_PATH, SCHEMA_PATH]:
+    if not path.exists():
+        raise FileNotFoundError(f"File tidak ditemukan: {path}")
 
+
+# Muat model gesture
 bundle = joblib.load(MODEL_PATH)
 
 model = bundle["model"]
 feature_order = bundle["feature_order"]
 class_names = bundle["class_names"]
 
-with open(SCHEMA_PATH, "r", encoding="utf-8") as file:
-    schema = json.load(file)
 
-if feature_order != schema["feature_order"]:
-    raise ValueError("Urutan fitur model berbeda dengan feature_schema.json!")
+# Siapkan stabilizer untuk tangan kiri dan kanan
+stabilizers = {
+    "Left": GestureStabilizer(window_size=7, min_votes=5),
+    "Right": GestureStabilizer(window_size=7, min_votes=5),
+}
 
-if len(feature_order) != 63:
-    raise ValueError("Model harus menggunakan 63 fitur.")
 
-print("Model berhasil dimuat!")
-print("Kelas:", class_names)
+# Ambil array landmark dari hasil normalisasi
+def get_normalized_array(result):
+    if result is None:
+        return None
 
-# ==========================================
-# 3. INISIALISASI MEDIAPIPE
-# ==========================================
+    # Hasil normalisasi bisa berupa array atau tuple
+    candidates = result if isinstance(result, tuple) else (result,)
 
-print("Menginisialisasi MediaPipe...")
+    for candidate in candidates:
+        if candidate is None:
+            continue
 
+        try:
+            array = np.asarray(candidate, dtype=np.float64)
+        except (TypeError, ValueError):
+            continue
+
+        # Pastikan jumlah landmark dan fiturnya sesuai
+        if array.shape == (21, 3):
+            return array
+
+        if array.size == 63:
+            return array.reshape(21, 3)
+
+    raise ValueError(
+        "Hasil normalisasi tidak memiliki 21 landmark dengan 3 koordinat."
+    )
+
+
+# Siapkan MediaPipe Hand Landmarker
 BaseOptions = mp.tasks.BaseOptions
 HandLandmarker = mp.tasks.vision.HandLandmarker
 HandLandmarkerOptions = mp.tasks.vision.HandLandmarkerOptions
 RunningMode = mp.tasks.vision.RunningMode
 
 options = HandLandmarkerOptions(
-    base_options=BaseOptions(
-        model_asset_path=str(TASK_PATH)
-    ),
+    base_options=BaseOptions(model_asset_path=str(TASK_PATH)),
     running_mode=RunningMode.IMAGE,
     num_hands=2,
     min_hand_detection_confidence=0.5,
     min_hand_presence_confidence=0.5,
+    min_tracking_confidence=0.5,
 )
 
 detector = HandLandmarker.create_from_options(options)
 
-# ==========================================
-# 4. INISIALISASI WEBCAM
-# ==========================================
 
-cap = cv2.VideoCapture(CAMERA_INDEX)
+# Buka webcam
+cap = cv2.VideoCapture(0)
 
 if not cap.isOpened():
     detector.close()
-    raise RuntimeError(
-        "Webcam tidak dapat dibuka. Periksa kamera atau CAMERA_INDEX."
-    )
+    raise RuntimeError("Webcam tidak bisa dibuka.")
 
-print("\nWebcam aktif!")
-print("Tekan Q untuk keluar.")
+print("Webcam berjalan. Tekan Q untuk keluar.")
 
-# ==========================================
-# 5. REAL-TIME GESTURE DETECTION
-# ==========================================
 
 try:
     while True:
-
         ret, frame = cap.read()
 
         if not ret:
-            print("Gagal membaca frame webcam.")
+            print("Gagal membaca frame dari webcam.")
             break
 
-        height, width = frame.shape[:2]
+        # Balik gambar seperti cermin
+        frame = cv2.flip(frame, 1)
 
-        # Gunakan frame asli tanpa mirror untuk MediaPipe.
-        rgb_frame = cv2.cvtColor(
-            frame,
-            cv2.COLOR_BGR2RGB
-        )
+        height, width, _ = frame.shape
+
+        # Ubah gambar ke format RGB
+        rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
         mp_image = mp.Image(
             image_format=mp.ImageFormat.SRGB,
             data=rgb_frame
         )
 
+        # Deteksi tangan
         result = detector.detect(mp_image)
 
-        # ==================================
-        # 6. CEK TANGAN
-        # ==================================
+        detected_hands = set()
 
-        if not result.hand_landmarks:
+        if result.hand_landmarks:
+            for hand_index, hand_landmarks in enumerate(result.hand_landmarks):
 
-            cv2.putText(
-                frame,
-                "NO HAND DETECTED",
-                (20, 40),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.8,
-                (0, 0, 255),
-                2
-            )
+                # Kenali tangan kiri atau kanan
+                handedness = result.handedness[hand_index][0].category_name
 
-        else:
-
-            for index, landmarks in enumerate(
-                result.hand_landmarks
-            ):
-
-                # Ambil handedness
-                handedness_result = result.handedness[index]
-
-                if not handedness_result:
+                if handedness not in stabilizers:
                     continue
 
-                handedness = (
-                    handedness_result[0].category_name
+                detected_hands.add(handedness)
+
+                # Ambil koordinat 21 landmark tangan
+                landmarks = np.array([
+                    [lm.x, lm.y, lm.z]
+                    for lm in hand_landmarks
+                ], dtype=np.float64)
+
+                # Normalisasi landmark
+                normalized_result = normalize_landmarks(
+                    landmarks,
+                    image_size=(width, height),
+                    handedness=handedness
                 )
 
-                # Ambil 21 landmark x, y, z
-                points = np.array(
-                    [
-                        [lm.x, lm.y, lm.z]
-                        for lm in landmarks
-                    ],
-                    dtype=np.float64
-                )
+                if normalized_result is None:
+                    stabilizers[handedness].reset()
+                    continue
 
-                # ==================================
-                # 7. NORMALISASI 63 FITUR
-                # ==================================
+                # Ambil array landmark dari hasil normalisasi
+                normalized = get_normalized_array(normalized_result)
 
-                try:
+                if normalized is None:
+                    stabilizers[handedness].reset()
+                    continue
 
-                    normalized, palm_scale = normalize_landmarks(
-                        points,
-                        image_size=(width, height),
-                        handedness=handedness
+                # Ubah landmark menjadi fitur untuk model
+                features = normalized.flatten().reshape(1, -1)
+
+                if features.shape[1] != len(feature_order):
+                    raise ValueError(
+                        f"Jumlah fitur tidak sesuai. "
+                        f"Diharapkan {len(feature_order)}, "
+                        f"didapat {features.shape[1]}."
                     )
 
-                    features = normalized.flatten()
+                # Prediksi gesture
+                probabilities = model.predict_proba(features)[0]
 
-                    if len(features) != len(feature_order):
-                        raise ValueError(
-                            "Jumlah fitur tidak sesuai."
-                        )
+                predicted_index = int(np.argmax(probabilities))
+                predicted_label = model.classes_[predicted_index]
+                confidence = float(probabilities[predicted_index])
 
-                except ValueError as error:
-
-                    print("Normalisasi gagal:", error)
-                    continue
-
-                # ==================================
-                # 8. PREDIKSI RANDOM FOREST
-                # ==================================
-
-                input_data = pd.DataFrame(
-                    [features],
-                    columns=feature_order
+                # Stabilkan hasil prediksi
+                stable_label = stabilizers[handedness].update(
+                    predicted_label,
+                    confidence
                 )
 
-                probabilities = model.predict_proba(
-                    input_data
-                )[0]
+                # Gambar titik landmark pada tangan
+                for lm in hand_landmarks:
+                    x = int(lm.x * width)
+                    y = int(lm.y * height)
 
-                best_index = int(np.argmax(probabilities))
+                    cv2.circle(
+                        frame,
+                        (x, y),
+                        4,
+                        (0, 255, 0),
+                        -1
+                    )
 
-                predicted_label = model.classes_[best_index]
+                # Tentukan teks dan warna hasil prediksi
+                if confidence < CONFIDENCE_THRESHOLD:
+                    display_label = "LOW CONFIDENCE"
+                    color = (0, 0, 255)
 
-                confidence = float(
-                    probabilities[best_index]
-                )
+                elif stable_label is None:
+                    display_label = "STABILIZING..."
+                    color = (0, 255, 255)
 
-                if confidence >= MIN_CONFIDENCE:
-                    display_label = predicted_label
-                    status = "RECOGNIZED"
-                    color = (0, 255, 0)
                 else:
-                    display_label = "UNCERTAIN"
-                    status = "LOW CONFIDENCE"
-                    color = (0, 165, 255)
+                    display_label = stable_label
+                    color = (0, 255, 0)
 
-                # ==================================
-                # 9. GAMBAR LANDMARK
-                # ==================================
-
-                for lm in landmarks:
-
-                    px = int(lm.x * width)
-                    py = int(lm.y * height)
-
-                    if 0 <= px < width and 0 <= py < height:
-                        cv2.circle(
-                            frame,
-                            (px, py),
-                            4,
-                            (0, 255, 255),
-                            -1
-                        )
-
-                # ==================================
-                # 10. TAMPILKAN INFORMASI
-                # ==================================
-
-                text_y = 35 + (index * 90)
-
-                cv2.putText(
-                    frame,
-                    f"Gesture: {display_label}",
-                    (20, text_y),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.7,
-                    color,
-                    2
+                # Tampilkan hasil gesture
+                text = (
+                    f"{handedness}: {display_label} "
+                    f"({confidence:.2f})"
                 )
 
+                wrist = hand_landmarks[0]
+                text_x = int(wrist.x * width)
+                text_y = int(wrist.y * height) - 20
+
                 cv2.putText(
                     frame,
-                    f"Confidence: {confidence * 100:.2f}%",
-                    (20, text_y + 30),
+                    text,
+                    (max(10, text_x), max(30, text_y)),
                     cv2.FONT_HERSHEY_SIMPLEX,
                     0.6,
                     color,
                     2
                 )
 
-                cv2.putText(
-                    frame,
-                    f"Hand: {handedness} | {status}",
-                    (20, text_y + 60),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.55,
-                    color,
-                    2
-                )
+        # Reset stabilizer jika tangan tidak terdeteksi
+        for hand in stabilizers:
+            if hand not in detected_hands:
+                stabilizers[hand].reset()
 
-        # ==================================
-        # 11. TAMPILKAN WEBCAM
-        # ==================================
-
-        cv2.imshow(
-            "S.A.F.E. AR - Gesture Detection",
-            frame
-        )
+        # Tampilkan webcam
+        cv2.imshow("S.A.F.E. AR - Gesture Detection", frame)
 
         # Tekan Q untuk keluar
         if cv2.waitKey(1) & 0xFF == ord("q"):
             break
 
 finally:
-
+    # Tutup semua resource
     cap.release()
     detector.close()
     cv2.destroyAllWindows()
-
-    print("\nWebcam ditutup.")
