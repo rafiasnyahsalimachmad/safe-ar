@@ -60,8 +60,8 @@ public class SupplyReceivedFeedback : MonoBehaviour
         if (resistanceStrength <= 0f) return;
         var body = box.GetComponent<Rigidbody>();
         if (body == null) return;
-        body.linearDamping += maxExtraDrag * resistanceStrength;
-        body.angularDamping += maxExtraDrag * resistanceStrength;
+        body.drag += maxExtraDrag * resistanceStrength;
+        body.angularDrag += maxExtraDrag * resistanceStrength;
     }
 
     private IEnumerator Show()
