@@ -1,8 +1,8 @@
 # S.A.F.E. AR — Kelompok 6
 
-S.A.F.E. AR (Signal Assistance & Field Emergency AR) adalah proyek augmented reality untuk menyampaikan lima jenis sinyal bantuan melalui gestur tangan. Proyek Unity berada di `Assets/`, `Packages/`, dan `ProjectSettings/`. Versi editor yang tercatat di checkout ini adalah [Unity 6000.3.23f1](ProjectSettings/ProjectVersion.txt).
+S.A.F.E. AR (Signal Assistance & Field Emergency AR) adalah proyek augmented reality untuk menyampaikan lima jenis sinyal bantuan melalui gestur tangan. Proyek Unity berada di `Assets/`, `Packages/`, dan `ProjectSettings/`. Versi editor yang tercatat di checkout ini adalah [Unity 2022.3.62f3](ProjectSettings/ProjectVersion.txt).
 
-Pipeline Python di `ai/` menyiapkan gambar HaGRID dan mengubah gestur target menjadi vektor 63 fitur dari 21 landmark MediaPipe. Vektor ini merupakan masukan untuk tahap Random Forest berikutnya. **Step 1 dan 2 selesai. Step 3, pelatihan Random Forest, belum dilakukan.**
+Pipeline Python di `ai/` menyiapkan gambar HaGRID dan mengubah gestur target menjadi vektor 63 fitur dari 21 landmark MediaPipe. Model gestur yang sudah dilatih berada di `ai/models/gesture_classifier.joblib`. `ai/tracking_service.py` menerima frame dari Unity dan mengirim kembali hasil pelacakan melalui named pipe di Windows.
 
 | Sinyal S.A.F.E. AR | Label HaGRID | Gestur |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ Pipeline Python di `ai/` menyiapkan gambar HaGRID dan mengubah gestur target men
 
 ### Instalasi
 
-Jalankan perintah dari akar clone `safe-ar` dengan Python 3.12. MediaPipe 0.10.14 telah diuji dengan Python 3.12.16 pada macOS Intel.
+Jalankan perintah dari akar clone `safe-ar` dengan Python 3.12.
 
 ```sh
 python3.12 -m venv .venv
@@ -35,6 +35,16 @@ python -m pip install -r ai/requirements.txt
 ```
 
 Di Windows, buat lingkungan dengan `py -3.12 -m venv .venv` dan aktifkan melalui `.venv\Scripts\Activate.ps1` di PowerShell. Perintah pipeline berikut sama setelah lingkungan aktif.
+
+### Menghubungkan Python ke Unity di Windows
+
+Jalankan layanan ini di PowerShell terpisah sebelum menekan Play di Unity. Terminal harus menampilkan `SAFE-AR gesture service ready (Windows named pipe)` dan tetap terbuka selama pengujian.
+
+```powershell
+.\.venv\Scripts\python.exe .\ai\tracking_service.py --transport pipe
+```
+
+`GestureReceiver` pada ARCamera Vuforia mengirim frame melalui `SafeAR.Gesture.v1`. Python mengembalikan `gesture`, `confidence`, `hand_position`, `tracking`, `status`, dan `timestamp`. Saat tangan belum terlihat, status `NO_HAND` adalah hasil normal. Jika Unity menampilkan timeout saat membuka named pipe, periksa apakah layanan di atas masih berjalan.
 
 ### Menghasilkan dataset dari sumber
 
