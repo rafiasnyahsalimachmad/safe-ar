@@ -13,6 +13,7 @@ public class SupplyBoxController : MonoBehaviour
     public enum BoxState { Held, Released }
 
     [SerializeField] private Rigidbody body;
+    [SerializeField, Range(0.1f, 1f)] private float fallGravityScale = 0.3f;
 
     [Tooltip("0 = tidak kembali otomatis. Isi angka (detik) agar kotak kembali ke tangan setelah jatuh.")]
     [SerializeField] private float autoResetSeconds = 0f;
@@ -78,7 +79,8 @@ public class SupplyBoxController : MonoBehaviour
 
         // Serahkan kotak ke mesin fisika.
         body.isKinematic = false;
-        body.useGravity = true;
+        // Apply gravity through Rigidbody at a slower demo scale so the fall is readable.
+        body.useGravity = false;
         body.velocity = Vector3.zero;
         body.angularVelocity = Vector3.zero;
 
@@ -123,6 +125,13 @@ public class SupplyBoxController : MonoBehaviour
     {
         // Kinematic: tidak dipengaruhi gravitasi dan tabrakan, tetapi tetap punya collider.
         body.isKinematic = true;
+        body.useGravity = false;
+    }
+
+    private void FixedUpdate()
+    {
+        if (State == BoxState.Released)
+            body.AddForce(Physics.gravity * fallGravityScale, ForceMode.Acceleration);
     }
 
     private void Update()

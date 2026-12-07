@@ -3,7 +3,7 @@ using UnityEngine;
 
 // Umpan balik saat Supply Box masuk Receiving Zone.
 // Komponen pilihan: pseudo-haptic (bunyi, perubahan warna, denyut zona, hambatan semu)
-// dan fisika yang berperan (kejadian ditentukan oleh trigger collider, bukan hiasan).
+// dan fisika yang berperan (kejadian ditentukan oleh kontak collider, bukan hiasan).
 [RequireComponent(typeof(AudioSource))]
 public class SupplyReceivedFeedback : MonoBehaviour
 {
@@ -12,13 +12,13 @@ public class SupplyReceivedFeedback : MonoBehaviour
     [SerializeField] private Renderer zoneRenderer;
 
     [Header("Tampilan")]
-    [SerializeField] private float showSeconds = 2f;
-    [SerializeField] private Color receivedColor = new Color(0.153f, 0.682f, 0.376f); // #27AE60
+    [SerializeField] private float showSeconds = 3f;
+    [SerializeField] private Color receivedColor = new Color(0.1f, 0.82f, 1f); // cyan, distinct from the green target
     [SerializeField] private float pulseScale = 1.15f;
     [SerializeField] private float pulseSeconds = 0.3f;
 
     [Header("Bunyi")]
-    [SerializeField, Range(0f, 1f)] private float volume = 0.6f;
+    [SerializeField, Range(0f, 1f)] private float volume = 0.85f;
 
     [Header("Pseudo-haptic: hambatan semu")]
     [Tooltip("0 = mati. Nilai tinggi membuat kotak terasa tertahan saat masuk zona.")]
@@ -30,6 +30,7 @@ public class SupplyReceivedFeedback : MonoBehaviour
     private Color originalColor;
     private Vector3 originalScale;
     private bool showing;
+    private GameObject resistanceBox;
 
     private void Awake()
     {
@@ -42,18 +43,39 @@ public class SupplyReceivedFeedback : MonoBehaviour
         if (zone) originalScale = zone.transform.localScale;
     }
 
-    private void OnEnable()  { if (zone) zone.OnSupplyReceived += Handle; }
-    private void OnDisable() { if (zone) zone.OnSupplyReceived -= Handle; }
+    private void OnEnable()
+    {
+        if (!zone) return;
+        zone.OnSupplyApproaching += HandleApproach;
+        zone.OnSupplyReceived += Handle;
+    }
+
+    private void OnDisable()
+    {
+        if (!zone) return;
+        zone.OnSupplyApproaching -= HandleApproach;
+        zone.OnSupplyReceived -= Handle;
+    }
+
+    private void HandleApproach(GameObject box)
+    {
+        resistanceBox = box;
+        ApplyResistance(box);
+        Debug.Log("SAFE-AR: Supply Box diperlambat sebelum mendarat.");
+    }
 
     private void Handle(GameObject box)
     {
-        ApplyResistance(box);
+        // Keep the test scene's trigger-only setup working too.
+        if (resistanceBox != box)
+            ApplyResistance(box);
         audioSource.PlayOneShot(dingClip, volume);
+        Debug.Log("SAFE-AR: efek SUPPLY RECEIVED (warna dan bunyi) dipicu.");
         StopAllCoroutines();
         StartCoroutine(Show());
     }
 
-    // Hambatan semu: kotak diperlambat sesaat setelah menyentuh zona,
+    // Hambatan semu: kotak diperlambat saat mendekati zona,
     // seperti mendarat di permukaan empuk. Fisikanya tetap dihitung mesin fisika.
     private void ApplyResistance(GameObject box)
     {
@@ -93,7 +115,7 @@ public class SupplyReceivedFeedback : MonoBehaviour
     private AudioClip MakeDing()
     {
         const int rate = 44100;
-        const float duration = 0.35f;
+        const float duration = 0.6f;
         int samples = (int)(rate * duration);
         var data = new float[samples];
         float phase = 0f;
@@ -101,10 +123,10 @@ public class SupplyReceivedFeedback : MonoBehaviour
         for (int i = 0; i < samples; i++)
         {
             float t = i / (float)rate;
-            float freq = t < 0.15f ? 660f : 880f;
+            float freq = t < 0.25f ? 660f : 880f;
             phase += 2f * Mathf.PI * freq / rate;
-            float envelope = Mathf.Exp(-6f * t);
-            data[i] = Mathf.Sin(phase) * envelope * 0.5f;
+            float envelope = Mathf.Exp(-4f * t);
+            data[i] = Mathf.Sin(phase) * envelope * 0.7f;
         }
 
         var clip = AudioClip.Create("SupplyDing", samples, 1, rate, false);
