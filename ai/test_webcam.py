@@ -23,6 +23,7 @@ TASK_PATH = MODEL_DIR / "hand_landmarker.task"
 SCHEMA_PATH = DATASET_DIR / "feature_schema.json"
 
 CONFIDENCE_THRESHOLD = 0.60
+MAX_BAD_FRAMES = 3
 
 
 # Periksa file sebelum program dijalankan
@@ -36,13 +37,13 @@ bundle = joblib.load(MODEL_PATH)
 
 model = bundle["model"]
 feature_order = bundle["feature_order"]
-class_names = bundle["class_names"]
+class_indices = {label: index for index, label in enumerate(model.classes_)}
 
 
 # Siapkan stabilizer untuk tangan kiri dan kanan
 stabilizers = {
-    "Left": GestureStabilizer(window_size=7, min_votes=5),
-    "Right": GestureStabilizer(window_size=7, min_votes=5),
+    hand: GestureStabilizer(min_confidence=CONFIDENCE_THRESHOLD, max_bad_frames=MAX_BAD_FRAMES)
+    for hand in ("Left", "Right")
 }
 
 
@@ -127,7 +128,7 @@ try:
         # Deteksi tangan
         result = detector.detect(mp_image)
 
-        detected_hands = set()
+        processed_hands = set()
 
         if result.hand_landmarks:
             for hand_index, hand_landmarks in enumerate(result.hand_landmarks):
@@ -135,10 +136,8 @@ try:
                 # Kenali tangan kiri atau kanan
                 handedness = result.handedness[hand_index][0].category_name
 
-                if handedness not in stabilizers:
+                if handedness not in stabilizers or handedness in processed_hands:
                     continue
-
-                detected_hands.add(handedness)
 
                 # Ambil koordinat 21 landmark tangan
                 landmarks = np.array([
@@ -153,16 +152,13 @@ try:
                     handedness=handedness
                 )
 
-                if normalized_result is None:
-                    stabilizers[handedness].reset()
-                    continue
-
                 # Ambil array landmark dari hasil normalisasi
                 normalized = get_normalized_array(normalized_result)
 
                 if normalized is None:
-                    stabilizers[handedness].reset()
                     continue
+
+                processed_hands.add(handedness)
 
                 # Ubah landmark menjadi fitur untuk model
                 features = normalized.flatten().reshape(1, -1)
@@ -201,22 +197,25 @@ try:
                     )
 
                 # Tentukan teks dan warna hasil prediksi
-                if confidence < CONFIDENCE_THRESHOLD:
-                    display_label = "LOW CONFIDENCE"
-                    color = (0, 0, 255)
-
-                elif stable_label is None:
-                    display_label = "STABILIZING..."
-                    color = (0, 255, 255)
-
-                else:
+                displayed_confidence = confidence
+                if stable_label is not None:
+                    displayed_confidence = float(probabilities[class_indices[stable_label]])
                     display_label = stable_label
                     color = (0, 255, 0)
+                    if predicted_label != stable_label or confidence < CONFIDENCE_THRESHOLD:
+                        display_label += " (HELD)"
+                        color = (0, 255, 255)
+                elif confidence < CONFIDENCE_THRESHOLD:
+                    display_label = "LOW CONFIDENCE"
+                    color = (0, 0, 255)
+                else:
+                    display_label = "STABILIZING..."
+                    color = (0, 255, 255)
 
                 # Tampilkan hasil gesture
                 text = (
                     f"{handedness}: {display_label} "
-                    f"({confidence:.2f})"
+                    f"({displayed_confidence:.2f})"
                 )
 
                 wrist = hand_landmarks[0]
@@ -233,10 +232,22 @@ try:
                     2
                 )
 
-        # Reset stabilizer jika tangan tidak terdeteksi
-        for hand in stabilizers:
-            if hand not in detected_hands:
-                stabilizers[hand].reset()
+        # Catat satu frame yang hilang untuk setiap tangan tanpa landmark yang bisa dipakai.
+        for row, (hand, stabilizer) in enumerate(stabilizers.items()):
+            if hand in processed_hands:
+                continue
+            stable_label = stabilizer.update(None, 0.0)
+            status = f"{stable_label} (HELD)" if stable_label else "TRACKING LOST"
+            color = (0, 255, 255) if stable_label else (0, 0, 255)
+            cv2.putText(
+                frame,
+                f"{hand}: {status}",
+                (10, 30 + row * 25),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                color,
+                2,
+            )
 
         # Tampilkan webcam
         cv2.imshow("S.A.F.E. AR - Gesture Detection", frame)
