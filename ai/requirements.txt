@@ -6,7 +6,7 @@ pyarrow==23.0.1
 truststore==0.10.5
 
 # Landmark extraction and webcam input.
-mediapipe==0.10.14
+mediapipe==1.2.3
 numpy==2.4.6
 opencv-contrib-python==4.11.0.86
 # This release includes a wheel for Intel macOS.
