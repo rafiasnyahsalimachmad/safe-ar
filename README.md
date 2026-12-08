@@ -44,7 +44,7 @@ Jalankan layanan ini di PowerShell terpisah sebelum menekan Play di Unity. Termi
 .\.venv\Scripts\python.exe .\ai\tracking_service.py --transport pipe
 ```
 
-`GestureReceiver` pada ARCamera Vuforia mengirim frame melalui `SafeAR.Gesture.v1`. Python mengembalikan `gesture`, `confidence`, `hand_position`, `tracking`, `status`, dan `timestamp`. Saat tangan belum terlihat, status `NO_HAND` adalah hasil normal. Jika Unity menampilkan timeout saat membuka named pipe, periksa apakah layanan di atas masih berjalan.
+`GestureReceiver` pada ARCamera Vuforia mengirim frame melalui `SafeAR.Gesture.v1`. Python mengembalikan `gesture`, `confidence`, `hand_position`, `tracking`, `status`, dan `timestamp`. Label dikonfirmasi setelah mendapat 5 suara dari 7 frame terakhir dengan confidence minimal 0,60. Untuk satu atau dua frame berturut-turut tanpa deteksi tangan yang valid, `TRACKING_HOLD` mempertahankan sinyal aktif di posisi terakhir dengan confidence terakhir yang terukur. Jika belum ada sinyal aktif atau gangguan mencapai frame ketiga, `NO_HAND` menandai hilangnya pelacakan dan Unity menyembunyikan hologram otomatis. Jika Unity menampilkan timeout saat membuka named pipe, periksa apakah layanan di atas masih berjalan.
 
 ### Menghasilkan dataset dari sumber
 

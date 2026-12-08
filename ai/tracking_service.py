@@ -30,7 +30,8 @@ class GesturePredictor:
         self.feature_order = bundle["feature_order"]
         if list(self.feature_order) != list(FEATURE_COLUMNS):
             raise ValueError("Model feature order does not match feature_extractor.py.")
-        self.stabilizer = GestureStabilizer(window_size=7, min_votes=5)
+        self.stabilizer = GestureStabilizer(window_size=7, min_votes=5, min_confidence=MIN_CONFIDENCE)
+        self.last_recognized = None
         vision = mp.tasks.vision
         self.detector = vision.HandLandmarker.create_from_options(
             vision.HandLandmarkerOptions(
@@ -45,46 +46,51 @@ class GesturePredictor:
     def predict(self, rgb, timestamp):
         height, width = rgb.shape[:2]
         result = self.detector.detect(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
-        prediction = {
-            "gesture": "", "confidence": 0.0, "hand_position": [],
-            "tracking": False, "status": "NO_HAND", "timestamp": timestamp,
-        }
         if not result.hand_landmarks or not result.handedness or not result.handedness[0]:
-            self.stabilizer.reset()
-            return prediction
+            return self.missing_hand(timestamp)
 
         points = np.array([[lm.x, lm.y, lm.z] for lm in result.hand_landmarks[0]])
         handedness = result.handedness[0][0].category_name
         try:
             normalized, _ = normalize_landmarks(points, (width, height), handedness)
         except ValueError:
-            self.stabilizer.reset()
-            return prediction
+            return self.missing_hand(timestamp)
 
         features = pd.DataFrame([normalized.ravel()], columns=self.feature_order)
         probabilities = self.model.predict_proba(features)[0]
         best = int(np.argmax(probabilities))
         raw_confidence = float(probabilities[best])
         raw_label = str(self.model.classes_[best])
-        stable_label = self.stabilizer.update(
-            raw_label if raw_confidence >= MIN_CONFIDENCE else None,
-            raw_confidence,
-        )
+        stable_label = self.stabilizer.update(raw_label, raw_confidence)
         if stable_label is None:
+            self.last_recognized = None
             confidence = raw_confidence
             status = "STABILIZING" if raw_confidence >= MIN_CONFIDENCE else "LOW_CONFIDENCE"
         else:
             stable_index = list(self.model.classes_).index(stable_label)
             confidence = float(probabilities[stable_index])
             status = "RECOGNIZED" if confidence >= MIN_CONFIDENCE else "STABILIZING"
-        prediction.update(
-            gesture=stable_label or "",
-            confidence=confidence,
-            hand_position=np.clip(points[0, :2], 0.0, 1.0).tolist(),
-            tracking=True,
-            status=status,
-        )
+        prediction = {
+            "gesture": stable_label or "",
+            "confidence": confidence,
+            "hand_position": np.clip(points[0, :2], 0.0, 1.0).tolist(),
+            "tracking": True,
+            "status": status,
+            "timestamp": timestamp,
+        }
+        if status == "RECOGNIZED":
+            self.last_recognized = prediction
         return prediction
+
+    def missing_hand(self, timestamp):
+        stable_label = self.stabilizer.update(None, 0.0)
+        if self.last_recognized is not None and self.last_recognized["gesture"] == stable_label:
+            return {**self.last_recognized, "status": "TRACKING_HOLD", "timestamp": timestamp}
+        self.last_recognized = None
+        return {
+            "gesture": "", "confidence": 0.0, "hand_position": [],
+            "tracking": False, "status": "NO_HAND", "timestamp": timestamp,
+        }
 
 
 PIPE_ADDRESS = r"\\.\pipe\SafeAR.Gesture.v1"
