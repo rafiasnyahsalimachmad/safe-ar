@@ -28,10 +28,10 @@ Jumlah berikut dihitung dari indeks mesh pada renderer yang terdaftar di tiap LO
 
 Uji 10 Desember 2026 memakai Development Build Windows, Direct3D 11, Intel Core i3-1215U dan Intel UHD Graphics. Kamera scene utama merender ke tekstur 1280 × 720 dengan Profiler aktif, VSync nonaktif, dan FPS tanpa batas. Hologram dipilih lewat fungsi fallback keyboard, HUD disembunyikan, dan Vuforia serta pelacakan Python tidak aktif. Masing-masing fase memakai 1 detik pemanasan dan 5 detik pengukuran pada posisi kamera dan anchor yang sama.
 
-| Hologram | Waktu rata-rata LOD 0 → LOD 1 | Rata-rata segitiga render LOD 0 → LOD 1 | Puncak segitiga render LOD 0 → LOD 1 | Bukti |
+| Hologram | Waktu rata-rata LOD 0 → LOD 1 | Rata-rata segitiga render LOD 0 → LOD 1 | Puncak segitiga render LOD 0 → LOD 1 |
 | --- | ---: | ---: | ---: | --- |
-| SafeShield | 2,369 → 2,156 ms | 4.516 → 2.212 | 4.516 → 2.212 | [CSV](performance_evidence/safe_shield.csv) |
-| DangerBeacon | 2,376 → 2,392 ms | 4.684 → 4.633 | 4.802 → 4.754 | [CSV](performance_evidence/danger_beacon.csv) |
+| SafeShield | 2,369 → 2,156 ms | 4.516 → 2.212 | 4.516 → 2.212 |
+| DangerBeacon | 2,376 → 2,392 ms | 4.684 → 4.633 | 4.802 → 4.754 |
 
 Pada SafeShield, penghilangan rim mengurangi segitiga yang diproses per frame sebesar 51,0%. Waktu rata-rata pada sesi ini turun 0,213 ms. Pada DangerBeacon, penghilangan satu mesh sinar menurunkan beban geometri sekitar 1,1%, sementara waktu rata-rata naik 0,016 ms. Pengukuran satu kali belum cukup untuk menyimpulkan pengaruh LOD terhadap waktu frame DangerBeacon.
 
