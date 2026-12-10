@@ -86,5 +86,10 @@ secrets.json
 id_rsa
 id_ed25519
 
+# Vuforia license belongs to the local editor installation.
+/Assets/Resources/VuforiaConfiguration.asset
+/Assets/Resources/VuforiaConfiguration.asset.meta
+/QCAR/
+
 # macOS
 .DS_Store

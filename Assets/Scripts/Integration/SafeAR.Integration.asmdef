@@ -1,0 +1,11 @@
+{
+  "name": "SafeAR.Integration",
+  "autoReferenced": true,
+  "versionDefines": [
+    {
+      "name": "com.ptc.vuforia.engine",
+      "expression": "[11.0.0,12.0.0)",
+      "define": "SAFE_AR_VUFORIA"
+    }
+  ]
+}
