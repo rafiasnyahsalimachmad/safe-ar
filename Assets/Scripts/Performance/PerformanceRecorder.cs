@@ -1,298 +1,124 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using System.Text;
-using UnityEngine;
 using Unity.Profiling;
+using UnityEngine;
+using UnityEngine.Rendering;
 
-public struct PerformanceSummary
+public sealed class PerformanceRecorder : MonoBehaviour
 {
-    public string Scenario;
-    public int SampleCount;
-    public float DurationSec;
-    public float AvgFPS;
-    public float MinFPS;
-    public float OnePercentLowFPS;
-    public float AvgFrameTimeMs;
-    public float PeakMemoryMB;
-    public float AvgDrawCalls;
-    public float AvgTriangles;
-    public float AvgLatencyMs;
-}
+    public const int TriangleBudget = 250000;
 
-public class PerformanceRecorder : MonoBehaviour
-{
-    [Header("Recording Settings")]
-    public KeyCode toggleRecordKey = KeyCode.F9;
-    public string defaultScenarioName = "Manual_Test";
-    public float sampleIntervalSec = 0.2f;
-    public bool saveToProjectFolderInEditor = true;
-
-    [Header("Optional Reference")]
-    public PerformanceHUD hud;
-
-    public bool IsRecording { get; private set; }
-
-    private string activeScenario;
-    private float recordStartTime;
-    private float sampleTimer;
-    private float currentExternalLatencyMs = -1f;
-
-    private StringBuilder csvBuilder;
-    private readonly List<float> fpsSamples = new List<float>();
-    private readonly List<float> frameTimeSamples = new List<float>();
-    private readonly List<float> memorySamples = new List<float>();
-    private readonly List<long> drawCallSamples = new List<long>();
-    private readonly List<long> triangleSamples = new List<long>();
-    private readonly List<float> latencySamples = new List<float>();
-
-    private ProfilerRecorder drawCallsRecorder;
-    private ProfilerRecorder trianglesRecorder;
-
-    private void Awake()
+    public struct Window
     {
-        if (hud == null)
-        {
-            hud = GetComponent<PerformanceHUD>();
-        }
+        public int Frames;
+        public double Seconds;
+        public int RenderSamples;
+        public long TriangleSum;
+        public long PeakTriangles;
+
+        public double FrameMilliseconds => Seconds * 1000 / Frames;
+        public double AverageTriangles => (double)TriangleSum / RenderSamples;
     }
+
+    private ProfilerRecorder triangles;
+    private Window window;
+    private bool recording;
+
+    public long? LastTriangles { get; private set; }
+    public double? DisplayMilliseconds { get; private set; }
+
+    private double displaySeconds;
+    private int displayFrames;
 
     private void OnEnable()
     {
-        drawCallsRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
-        trianglesRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count");
+        if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+            triangles = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Triangles Count", 1);
     }
 
     private void OnDisable()
     {
-        if (IsRecording)
-        {
-            StopRecording(saveCsv: true);
-        }
-
-        if (drawCallsRecorder.Valid) drawCallsRecorder.Dispose();
-        if (trianglesRecorder.Valid) trianglesRecorder.Dispose();
+        triangles.Dispose();
+        recording = false;
+        LastTriangles = null;
+        DisplayMilliseconds = null;
+        displaySeconds = 0;
+        displayFrames = 0;
     }
 
     private void Update()
     {
-#if ENABLE_LEGACY_INPUT_MANAGER
-        if (Input.GetKeyDown(toggleRecordKey))
+        float elapsed = Time.unscaledDeltaTime;
+        if (elapsed <= 0)
+            return;
+
+        LastTriangles = triangles.Valid && triangles.Count > 0 ? triangles.LastValue : (long?)null;
+        displaySeconds += elapsed;
+        displayFrames++;
+        if (displaySeconds >= 0.25)
         {
-            ToggleRecording();
+            DisplayMilliseconds = displaySeconds * 1000 / displayFrames;
+            displaySeconds = 0;
+            displayFrames = 0;
         }
-#endif
 
-        if (!IsRecording) return;
+        if (!recording)
+            return;
 
-        sampleTimer += Time.unscaledDeltaTime;
-        if (sampleTimer >= sampleIntervalSec)
+        window.Seconds += elapsed;
+        window.Frames++;
+        if (LastTriangles.HasValue)
         {
-            CaptureSample();
-            sampleTimer = 0f;
+            window.TriangleSum += LastTriangles.Value;
+            window.PeakTriangles = Math.Max(window.PeakTriangles, LastTriangles.Value);
+            window.RenderSamples++;
         }
     }
 
-    [ContextMenu("Start / Stop Recording")]
-    public void ToggleRecording()
+    public void BeginWindow()
     {
-        if (!Application.isPlaying) return;
-
-        if (IsRecording)
-        {
-            StopRecording(saveCsv: true);
-        }
-        else
-        {
-            StartRecording(defaultScenarioName);
-        }
+        window = default;
+        recording = true;
     }
 
-    public void SetExternalLatency(float latencyMs)
+    public Window EndWindow()
     {
-        currentExternalLatencyMs = latencyMs;
-        if (hud != null)
-        {
-            hud.SetExternalLatency(latencyMs);
-        }
+        recording = false;
+        return window;
     }
 
-    public void StartRecording(string scenarioName)
+    public static string SaveComparison(string hologram, Window before, Window after)
     {
-        if (IsRecording)
+        string utc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
+        string path = Path.Combine(Application.persistentDataPath, $"safe-ar-lod-{Guid.NewGuid():N}.csv");
+        const string header = "timestamp_utc,hologram,phase,samples,seconds,mean_frame_ms,mean_fps," +
+            "render_samples,mean_rendered_triangles,peak_rendered_triangles,triangle_budget," +
+            "screen_width,screen_height,vsync,target_fps,platform,graphics_api,cpu,gpu";
+        File.WriteAllLines(path, new[]
         {
-            StopRecording(saveCsv: true);
-        }
-
-        string rawName = string.IsNullOrWhiteSpace(scenarioName) ? defaultScenarioName : scenarioName;
-        activeScenario = rawName.Replace(",", "_").Trim();
-
-        IsRecording = true;
-        recordStartTime = Time.unscaledTime;
-        sampleTimer = 0f;
-
-        fpsSamples.Clear();
-        frameTimeSamples.Clear();
-        memorySamples.Clear();
-        drawCallSamples.Clear();
-        triangleSamples.Clear();
-        latencySamples.Clear();
-
-        csvBuilder = new StringBuilder();
-        csvBuilder.AppendLine("elapsed_sec,scenario,fps,frame_time_ms,memory_mb,draw_calls,triangles,latency_ms");
-
-        if (hud != null)
-        {
-            hud.SetScenarioLabel($"REC: {activeScenario}");
-        }
-
-        Debug.Log($"[PerformanceRecorder] Mulai merekam skenario: {activeScenario}");
+            header,
+            FormatRow(utc, hologram, "baseline_lod0", before),
+            FormatRow(utc, hologram, "optimized_lod1", after)
+        });
+        return path;
     }
 
-    public PerformanceSummary StopRecording(bool saveCsv = true)
+    private static string FormatRow(string timestamp, string hologram, string phase, Window result)
     {
-        PerformanceSummary summary = CalculateSummary();
-        IsRecording = false;
-
-        if (hud != null)
-        {
-            hud.SetScenarioLabel("Normal");
-        }
-
-        if (saveCsv && fpsSamples.Count > 0 && csvBuilder != null)
-        {
-            string path = SaveCsvToDisk(activeScenario, csvBuilder.ToString());
-            Debug.Log(
-                $"[PerformanceRecorder] Selesai merekam '{summary.Scenario}' ({summary.SampleCount} sampel)\n" +
-                $"Avg FPS: {summary.AvgFPS:F1} | 1% Low: {summary.OnePercentLowFPS:F1} | Min: {summary.MinFPS:F1} | " +
-                $"Avg FrameTime: {summary.AvgFrameTimeMs:F2} ms | Peak RAM: {summary.PeakMemoryMB:F1} MB\n" +
-                $"File CSV: {path}"
-            );
-        }
-
-        return summary;
+        string frameMs = result.Frames > 0 ? Format(result.FrameMilliseconds) : "";
+        string fps = result.Seconds > 0 ? Format(result.Frames / result.Seconds) : "";
+        string meanTriangles = result.RenderSamples > 0 ? Format(result.AverageTriangles) : "";
+        string peakTriangles = result.RenderSamples > 0 ? Format(result.PeakTriangles) : "";
+        return string.Join(",", timestamp, Quote(hologram), phase, Format(result.Frames),
+            Format(result.Seconds), frameMs, fps, Format(result.RenderSamples), meanTriangles,
+            peakTriangles, Format(TriangleBudget), Format(Screen.width), Format(Screen.height),
+            Format(QualitySettings.vSyncCount), Format(Application.targetFrameRate),
+            Application.platform.ToString(), SystemInfo.graphicsDeviceType.ToString(),
+            Quote(SystemInfo.processorType), Quote(SystemInfo.graphicsDeviceName));
     }
 
-    private void CaptureSample()
-    {
-        float dt = Mathf.Max(Time.unscaledDeltaTime, 0.0001f);
-        float fps = 1f / dt;
-        float frameTimeMs = dt * 1000f;
-        float memoryMb = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() / (1024f * 1024f);
-        long drawCalls = drawCallsRecorder.Valid ? drawCallsRecorder.LastValue : 0;
-        long triangles = trianglesRecorder.Valid ? trianglesRecorder.LastValue : 0;
-        float elapsed = Time.unscaledTime - recordStartTime;
+    private static string Format(double number) => number.ToString("0.###", CultureInfo.InvariantCulture);
 
-        fpsSamples.Add(fps);
-        frameTimeSamples.Add(frameTimeMs);
-        memorySamples.Add(memoryMb);
-        drawCallSamples.Add(drawCalls);
-        triangleSamples.Add(triangles);
-
-        if (currentExternalLatencyMs >= 0f)
-        {
-            latencySamples.Add(currentExternalLatencyMs);
-        }
-
-        csvBuilder.AppendLine(string.Format(
-            CultureInfo.InvariantCulture,
-            "{0:F2},{1},{2:F2},{3:F2},{4:F2},{5},{6},{7:F2}",
-            elapsed, activeScenario, fps, frameTimeMs, memoryMb, drawCalls, triangles, currentExternalLatencyMs
-        ));
-    }
-
-    private PerformanceSummary CalculateSummary()
-    {
-        PerformanceSummary summary = new PerformanceSummary
-        {
-            Scenario = string.IsNullOrEmpty(activeScenario) ? defaultScenarioName : activeScenario,
-            SampleCount = fpsSamples.Count,
-            DurationSec = Mathf.Max(0f, Time.unscaledTime - recordStartTime),
-            AvgLatencyMs = -1f
-        };
-
-        if (fpsSamples.Count == 0) return summary;
-
-        float fpsSum = 0f;
-        float ftSum = 0f;
-        float peakMem = 0f;
-        float minFps = float.MaxValue;
-        long dcSum = 0;
-        long triSum = 0;
-
-        for (int i = 0; i < fpsSamples.Count; i++)
-        {
-            fpsSum += fpsSamples[i];
-            if (fpsSamples[i] < minFps) minFps = fpsSamples[i];
-            ftSum += frameTimeSamples[i];
-            if (memorySamples[i] > peakMem) peakMem = memorySamples[i];
-            dcSum += drawCallSamples[i];
-            triSum += triangleSamples[i];
-        }
-
-        List<float> sortedFps = new List<float>(fpsSamples);
-        sortedFps.Sort();
-        int onePercentIndex = Mathf.Clamp(Mathf.FloorToInt(sortedFps.Count * 0.01f), 0, sortedFps.Count - 1);
-
-        summary.AvgFPS = fpsSum / fpsSamples.Count;
-        summary.MinFPS = minFps;
-        summary.OnePercentLowFPS = sortedFps[onePercentIndex];
-        summary.AvgFrameTimeMs = ftSum / frameTimeSamples.Count;
-        summary.PeakMemoryMB = peakMem;
-        summary.AvgDrawCalls = (float)dcSum / drawCallSamples.Count;
-        summary.AvgTriangles = (float)triSum / triangleSamples.Count;
-
-        if (latencySamples.Count > 0)
-        {
-            float latSum = 0f;
-            for (int i = 0; i < latencySamples.Count; i++)
-            {
-                latSum += latencySamples[i];
-            }
-            summary.AvgLatencyMs = latSum / latencySamples.Count;
-        }
-
-        return summary;
-    }
-
-    public string GetOutputDirectory()
-    {
-        string baseDir = Application.persistentDataPath;
-#if UNITY_EDITOR
-        if (saveToProjectFolderInEditor)
-        {
-            DirectoryInfo parentDir = Directory.GetParent(Application.dataPath);
-            if (parentDir != null)
-            {
-                baseDir = parentDir.FullName;
-            }
-        }
-#endif
-        string folder = Path.Combine(baseDir, "PerformanceLogs");
-        if (!Directory.Exists(folder))
-        {
-            Directory.CreateDirectory(folder);
-        }
-        return folder;
-    }
-
-    private string SanitizeFileName(string name)
-    {
-        string safe = string.IsNullOrEmpty(name) ? "scenario" : name.Replace(" ", "_");
-        foreach (char c in Path.GetInvalidFileNameChars())
-        {
-            safe = safe.Replace(c, '_');
-        }
-        return safe;
-    }
-
-    private string SaveCsvToDisk(string scenario, string content)
-    {
-        string safeName = SanitizeFileName(scenario);
-        string timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-        string filePath = Path.Combine(GetOutputDirectory(), $"perf_{safeName}_{timestamp}.csv");
-        File.WriteAllText(filePath, content, Encoding.UTF8);
-        return filePath;
-    }
+    private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
 }
