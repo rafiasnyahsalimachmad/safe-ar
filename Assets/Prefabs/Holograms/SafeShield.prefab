@@ -405,6 +405,7 @@ GameObject:
   m_Component:
   - component: {fileID: 994384852139317978}
   - component: {fileID: 5415368426732502753}
+  - component: {fileID: 880000000000000001}
   m_Layer: 0
   m_Name: SafeShield
   m_TagString: Untagged
@@ -450,3 +451,31 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
+--- !u!205 &880000000000000001
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4973347651258687808}
+  serializedVersion: 2
+  m_LocalReferencePoint: {x: 0, y: 0.3, z: 0}
+  m_Size: 0.6
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.75
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 6742335639545558557}
+    - renderer: {fileID: 410179401862238594}
+    - renderer: {fileID: 6172965739301418753}
+    - renderer: {fileID: 8936424584564481748}
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 6742335639545558557}
+    - renderer: {fileID: 410179401862238594}
+    - renderer: {fileID: 8936424584564481748}
+  m_Enabled: 1

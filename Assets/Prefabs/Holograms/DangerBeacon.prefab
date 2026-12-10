@@ -322,6 +322,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1487997017249533171}
   - component: {fileID: 6666469582203529828}
+  - component: {fileID: 880000000000000001}
   m_Layer: 0
   m_Name: DangerBeacon
   m_TagString: Untagged
@@ -646,3 +647,31 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!205 &880000000000000001
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7180539721683250097}
+  serializedVersion: 2
+  m_LocalReferencePoint: {x: 0, y: 0.22, z: 0}
+  m_Size: 0.6
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.75
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 2765678998922197702}
+    - renderer: {fileID: 3910871013474796061}
+    - renderer: {fileID: 2761556529443555943}
+    - renderer: {fileID: 4313051388989137348}
+  - screenRelativeHeight: 0
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 2765678998922197702}
+    - renderer: {fileID: 2761556529443555943}
+    - renderer: {fileID: 4313051388989137348}
+  m_Enabled: 1
