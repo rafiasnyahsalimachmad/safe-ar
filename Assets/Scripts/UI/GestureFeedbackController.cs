@@ -176,14 +176,13 @@ public class GestureFeedbackController : MonoBehaviour
             return;
         }
 
-        if (!originalScales.ContainsKey(target))
-        {
-            originalScales[target] = target.localScale;
-        }
-
         if (scaleCoroutines.TryGetValue(target, out Coroutine running) && running != null)
         {
             StopCoroutine(running);
+        }
+        else
+        {
+            originalScales[target] = target.localScale;
         }
 
         scaleCoroutines[target] = StartCoroutine(AnimateScalePulse(target, originalScales[target], peakMultiplier, duration));

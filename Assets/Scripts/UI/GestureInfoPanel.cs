@@ -58,50 +58,50 @@ public class GestureInfoPanel : MonoBehaviour
                 "DANGER_STOP",
                 new GestureMetadata(
                     "DANGER_STOP",
-                    "DANGER / STOP",
-                    "Bahaya! Hentikan pergerakan dan amankan area sekitar.",
-                    "Gestur: Telapak terbuka (palm) • Objek: Warning Beacon",
-                    "Warning Beacon",
+                    "BAHAYA / BERHENTI",
+                    "Bahaya! Hentikan pergerakan segera dan amankan area sekitar.",
+                    "Gestur: Buka telapak 5 jari penuh • Hologram: Suar Bahaya",
+                    "Suar Bahaya",
                     new Color(0.906f, 0.298f, 0.235f, 1f)) // #E74C3C
             },
             {
                 "NEED_MEDICAL",
                 new GestureMetadata(
                     "NEED_MEDICAL",
-                    "NEED MEDICAL",
-                    "Butuh bantuan medis / kotak P3K segera di lokasi ini.",
-                    "Gestur: Tangan terkepal (fist) • Objek: First Aid Kit",
-                    "First Aid Kit",
+                    "BUTUH BANTUAN MEDIS",
+                    "Butuh pertolongan medis / kotak P3K segera di lokasi ini.",
+                    "Gestur: Kepalkan seluruh jari rapat • Hologram: Kotak P3K",
+                    "Kotak P3K",
                     new Color(0.902f, 0.494f, 0.133f, 1f)) // #E67E22
             },
             {
                 "EVACUATION",
                 new GestureMetadata(
                     "EVACUATION",
-                    "EVACUATION",
-                    "Arah jalur evakuasi menuju titik kumpul aman.",
-                    "Gestur: Satu telunjuk (one) • Objek: Evacuation Arrow",
-                    "Evacuation Arrow",
+                    "EVAKUASI",
+                    "Ikuti arah panah evakuasi menuju titik kumpul aman.",
+                    "Gestur: Angkat 1 jari telunjuk tegak (lipat 4 jari lain) • Hologram: Panah Evakuasi",
+                    "Panah Evakuasi",
                     new Color(0.945f, 0.769f, 0.059f, 1f)) // #F1C40F
             },
             {
                 "SAFE",
                 new GestureMetadata(
                     "SAFE",
-                    "SAFE",
-                    "Area terverifikasi aman dan kondisi terkendali.",
-                    "Gestur: Ibu jari & telunjuk melingkar (ok) • Objek: Safety Shield",
-                    "Safety Shield",
+                    "KONDISI AMAN",
+                    "Area terverifikasi aman dan kondisi telah terkendali.",
+                    "Gestur: Ibu jari & telunjuk melingkar (OK), 3 jari lain tegak • Hologram: Perisai Aman",
+                    "Perisai Aman",
                     PrimaryGreen) // #27AE60
             },
             {
                 "NEED_LOGISTICS",
                 new GestureMetadata(
                     "NEED_LOGISTICS",
-                    "NEED LOGISTICS",
-                    "Kirim suplai logistik. Tekan RELEASE untuk menjatuhkan Supply Box.",
-                    "Gestur: Tiga jari terangkat (three) • Objek: Supply Box",
-                    "Supply Box",
+                    "BUTUH LOGISTIK",
+                    "Kirim suplai logistik. Tekan JATUHKAN SUPLAI [R] untuk menurunkan kotak ke zona hijau.",
+                    "Gestur: Angkat 3 jari (telunjuk, tengah, manis) tegak & renggang • Hologram: Kotak Suplai",
+                    "Kotak Suplai",
                     new Color(0.161f, 0.502f, 0.725f, 1f)) // #2980B9
             }
         };
@@ -196,7 +196,59 @@ public class GestureInfoPanel : MonoBehaviour
     }
 
     /// <summary>
-    /// Mengembalikan panel ke kondisi siap menerima sinyal (misalnya setelah CLEAR SIGNAL).
+    /// Menampilkan kondisi ketika layanan deteksi gestur belum terhubung atau terputus.
+    /// </summary>
+    public void SetDisconnected()
+    {
+        IsTracking = false;
+        CurrentConfidence = 0f;
+        lastWasRecognized = false;
+
+        if (panelAnchor != null)
+        {
+            panelAnchor.SetTrackingActive(false);
+        }
+
+        if (trackingStatusUI != null)
+        {
+            trackingStatusUI.UpdateFromPrediction(false, string.Empty, 0f, 0.6f, false);
+        }
+
+        if (releaseButtonUI != null)
+        {
+            releaseButtonUI.SetActiveGesture(string.Empty);
+        }
+
+        if (clearSignalButton != null)
+        {
+            clearSignalButton.SetSignalActive(!string.IsNullOrEmpty(CurrentGesture));
+        }
+
+        if (gestureLabelText != null)
+        {
+            gestureLabelText.text = "LAYANAN TERPUTUS";
+        }
+
+        if (signalMeaningText != null)
+        {
+            signalMeaningText.text = "Layanan deteksi belum aktif. Gunakan tombol angka 1-5 sebagai cadangan.";
+        }
+
+        if (handCueText != null)
+        {
+            handCueText.text = "Pastikan layanan deteksi aktif atau lanjutkan dengan tombol 1-5.";
+        }
+
+        if (headerAccentImage != null)
+        {
+            headerAccentImage.color = new Color(0.906f, 0.298f, 0.235f, 1f);
+        }
+
+        UpdateConfidenceVisuals(0f, new Color(0.906f, 0.298f, 0.235f, 1f));
+    }
+
+    /// <summary>
+    /// Mengembalikan panel ke kondisi siap menerima sinyal (misalnya setelah BATALKAN SINYAL).
     /// </summary>
     public void ClearDisplay()
     {
@@ -211,12 +263,12 @@ public class GestureInfoPanel : MonoBehaviour
 
         if (signalMeaningText != null)
         {
-            signalMeaningText.text = "Tunjukkan gestur tangan ke kamera atau gunakan tombol angka 1-5.";
+            signalMeaningText.text = "Tunjukkan salah satu dari 5 gestur tangan di depan layar, atau tekan tombol angka 1-5.";
         }
 
         if (handCueText != null)
         {
-            handCueText.text = "5 Gestur: DANGER_STOP • NEED_MEDICAL • EVACUATION • SAFE • NEED_LOGISTICS";
+            handCueText.text = "5 Sinyal: [1] Bahaya • [2] Medis • [3] Evakuasi • [4] Aman • [5] Logistik";
         }
 
         UpdateConfidenceVisuals(0f, PrimaryGreen);
@@ -345,22 +397,49 @@ public class GestureInfoPanel : MonoBehaviour
             clearSignalButton.SetSignalActive(!string.IsNullOrEmpty(CurrentGesture));
         }
 
-        if (string.IsNullOrEmpty(label))
+        int pct = Mathf.RoundToInt(Mathf.Clamp01(confidence) * 100f);
+        int thresholdPct = Mathf.RoundToInt(Mathf.Clamp01(threshold) * 100f);
+        GestureMetadata candidateMeta = default;
+        bool hasKnownMeta = !string.IsNullOrEmpty(label) && Catalog.TryGetValue(label, out candidateMeta);
+        bool isLowConfidence = (!string.IsNullOrEmpty(label) && confidence < threshold)
+                               || (confidence > 0.001f && confidence < threshold);
+
+        if (isLowConfidence)
         {
-            if (gestureLabelText != null) gestureLabelText.text = "MENDETEKSI GESTUR...";
-            if (signalMeaningText != null) signalMeaningText.text = "Tangan terdeteksi. Menunggu klasifikasi gestur stabil.";
-        }
-        else
-        {
-            if (gestureLabelText != null) gestureLabelText.text = $"{label} (?)";
+            if (gestureLabelText != null)
+            {
+                gestureLabelText.text = hasKnownMeta
+                    ? $"{candidateMeta.DisplayTitle} (?)"
+                    : (string.IsNullOrEmpty(label) ? "KEYAKINAN RENDAH" : $"{label} (?)");
+            }
+
             if (signalMeaningText != null)
             {
                 signalMeaningText.text =
-                    $"Keyakinan di bawah ambang {Mathf.RoundToInt(threshold * 100f)}%. Tahan gestur atau tekan 1-5.";
+                    $"Keyakinan ({pct}%) di bawah ambang {thresholdPct}%. Tahan pose jari lebih jelas, atau tekan 1-5.";
             }
-        }
 
-        UpdateConfidenceVisuals(confidence, new Color(0.953f, 0.612f, 0.071f, 1f));
+            if (handCueText != null)
+            {
+                handCueText.text = hasKnownMeta
+                    ? candidateMeta.HandPoseCue
+                    : "Buka atau lipat jari dengan jelas sesuai panduan, atau tekan 1-5.";
+            }
+
+            Color lowColor = new Color(0.953f, 0.612f, 0.071f, 1f);
+            if (headerAccentImage != null) headerAccentImage.color = lowColor;
+            UpdateConfidenceVisuals(confidence, lowColor);
+        }
+        else
+        {
+            if (gestureLabelText != null) gestureLabelText.text = "MENDETEKSI GESTUR...";
+            if (signalMeaningText != null) signalMeaningText.text = "Tangan terdeteksi. Tahan posisi jari sejenak agar sinyal stabil.";
+            if (handCueText != null) handCueText.text = "Pastikan pose jari jelas sesuai panduan, atau tekan 1-5.";
+
+            Color detectColor = new Color(0.161f, 0.502f, 0.725f, 1f);
+            if (headerAccentImage != null) headerAccentImage.color = detectColor;
+            UpdateConfidenceVisuals(confidence, detectColor);
+        }
     }
 
     private void ApplyLostTrackingState()
@@ -372,15 +451,22 @@ public class GestureInfoPanel : MonoBehaviour
 
         if (gestureLabelText != null)
         {
-            gestureLabelText.text = "TRACKING HILANG";
+            gestureLabelText.text = "PELACAKAN TERPUTUS";
         }
 
         if (signalMeaningText != null)
         {
-            signalMeaningText.text = "Kamera kehilangan pelacakan tangan. Posisikan ulang tangan atau pakai tombol 1-5.";
+            signalMeaningText.text = "Tangan tidak terdeteksi. Posisikan ulang tangan di depan layar, atau tekan tombol 1-5.";
         }
 
-        UpdateConfidenceVisuals(0f, new Color(0.906f, 0.298f, 0.235f, 1f));
+        if (handCueText != null)
+        {
+            handCueText.text = "Sinyal otomatis disembunyikan agar tidak memicu sinyal keliru.";
+        }
+
+        Color lostColor = new Color(0.906f, 0.298f, 0.235f, 1f);
+        if (headerAccentImage != null) headerAccentImage.color = lostColor;
+        UpdateConfidenceVisuals(0f, lostColor);
     }
 
     private void UpdateConfidenceVisuals(float confidence, Color barColor)
@@ -388,7 +474,7 @@ public class GestureInfoPanel : MonoBehaviour
         float clamped = Mathf.Clamp01(confidence);
         if (confidenceText != null)
         {
-            confidenceText.text = $"Confidence: {Mathf.RoundToInt(clamped * 100f)}%";
+            confidenceText.text = $"Tingkat Keyakinan: {Mathf.RoundToInt(clamped * 100f)}%";
         }
 
         if (confidenceFillImage != null)

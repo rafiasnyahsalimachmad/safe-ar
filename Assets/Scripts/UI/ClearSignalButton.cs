@@ -102,7 +102,7 @@ public class ClearSignalButton : MonoBehaviour
         }
         else if (trackingStatusUI != null)
         {
-            trackingStatusUI.SetState(TrackingStatusUI.TrackingState.Idle, "Sinyal dibatalkan (CLEAR SIGNAL).");
+            trackingStatusUI.SetState(TrackingStatusUI.TrackingState.Idle, "Sinyal dibatalkan. Siap memindai gestur baru.");
         }
 
         SetSignalActive(false);
@@ -122,7 +122,7 @@ public class ClearSignalButton : MonoBehaviour
 
         if (buttonLabelText != null)
         {
-            buttonLabelText.text = isActive ? "CLEAR SIGNAL" : "TIDAK ADA SINYAL";
+            buttonLabelText.text = isActive ? "BATALKAN SINYAL [C]" : "BATALKAN SINYAL";
         }
     }
 

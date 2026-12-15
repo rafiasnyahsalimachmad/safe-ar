@@ -74,7 +74,7 @@ public class KeyboardFallback : MonoBehaviour
 
             if (trackingStatusUI != null)
             {
-                trackingStatusUI.SetState(TrackingStatusUI.TrackingState.Idle, "Sinyal dibatalkan (CLEAR SIGNAL).");
+                trackingStatusUI.SetState(TrackingStatusUI.TrackingState.Idle, "Sinyal dibatalkan. Siap memindai gestur baru.");
             }
         }
         else if (WasReleaseKeyPressed())
@@ -121,7 +121,7 @@ public class KeyboardFallback : MonoBehaviour
 
         if (gestureInfoPanel != null)
         {
-            gestureInfoPanel.UpdateGestureInfo(normalized, fallbackConfidence, true, 0.6f, "Fallback Keyboard");
+            gestureInfoPanel.UpdateGestureInfo(normalized, fallbackConfidence, true, 0.6f, "Cadangan Papan Ketik");
         }
         else
         {

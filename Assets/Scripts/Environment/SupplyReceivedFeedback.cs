@@ -137,7 +137,15 @@ public class SupplyReceivedFeedback : MonoBehaviour
     private void OnGUI()
     {
         if (!showing) return;
-        var style = new GUIStyle(GUI.skin.label) { fontSize = 36, alignment = TextAnchor.MiddleCenter };
-        GUI.Label(new Rect(0, 40, Screen.width, 60), "SUPPLY RECEIVED", style);
+        float boxWidth = Mathf.Min(420f, Screen.width * 0.42f);
+        var rect = new Rect((Screen.width - boxWidth) * 0.5f, 20f, boxWidth, 56f);
+        GUI.Box(rect, string.Empty);
+        var style = new GUIStyle(GUI.skin.label)
+        {
+            fontSize = 28,
+            fontStyle = FontStyle.Bold,
+            alignment = TextAnchor.MiddleCenter
+        };
+        GUI.Label(rect, "SUPLAI DITERIMA", style);
     }
 }

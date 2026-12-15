@@ -213,7 +213,7 @@ public class ReleaseButtonUI : MonoBehaviour
 
         if (buttonLabelText != null)
         {
-            buttonLabelText.text = IsReleased ? "SUPPLY RELEASED" : "RELEASE SUPPLY";
+            buttonLabelText.text = IsReleased ? "SUPLAI DIJATUHKAN" : "JATUHKAN SUPLAI [R]";
         }
     }
 }
