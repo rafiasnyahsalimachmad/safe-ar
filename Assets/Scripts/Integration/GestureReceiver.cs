@@ -20,6 +20,8 @@ public class GestureReceiver : MonoBehaviour
 {
     [SerializeField] private string endpoint = "http://127.0.0.1:8765/frame";
     [SerializeField, Min(1)] private float framesPerSecond = 6;
+    [SerializeField] private bool showDebugOverlay;
+    [SerializeField] private KeyCode debugOverlayToggleKey = KeyCode.F9;
 
     public GestureData Latest { get; private set; }
     public event Action<GestureData> GestureUpdated;
@@ -85,6 +87,9 @@ public class GestureReceiver : MonoBehaviour
 
     private void Update()
     {
+        if (Input.GetKeyDown(debugOverlayToggleKey))
+            showDebugOverlay = !showDebugOverlay;
+
         if (!sampleMode && Latest != null && Time.realtimeSinceStartupAsDouble - lastLiveResultTime > 2)
         {
             Latest = null;
@@ -324,7 +329,13 @@ public class GestureReceiver : MonoBehaviour
 
     private void OnGUI()
     {
-        GUILayout.BeginArea(new Rect(12, 12, 360, 145), GUI.skin.box);
+        if (!showDebugOverlay)
+            return;
+
+        float width = Mathf.Min(360f, Screen.width - 24f);
+        const float height = 162f;
+        float bottomMargin = Mathf.Max(82f, Screen.height * 0.105f);
+        GUILayout.BeginArea(new Rect(12f, Screen.height - height - bottomMargin, width, height), GUI.skin.box);
         GUILayout.Label("SAFE-AR | " + source);
         GUILayout.Label(status);
         if (Latest != null && Latest.tracking)
@@ -359,6 +370,7 @@ public class GestureReceiver : MonoBehaviour
 #endif
         }
 #endif
+        GUILayout.Label("F9: Tutup panel debug");
         GUILayout.EndArea();
     }
 }

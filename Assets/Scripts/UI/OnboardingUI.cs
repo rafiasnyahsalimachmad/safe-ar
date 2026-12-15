@@ -29,22 +29,22 @@ public class OnboardingUI : MonoBehaviour
     {
         new OnboardingPageData(
             "Selamat Datang di S.A.F.E. AR",
-            "S.A.F.E. AR (Signal Assistance & Field Emergency AR) membaca gestur tangan melalui webcam secara otomatis dan menampilkan hologram serta panel informasi di sebelah tangan Anda.\n\n" +
-            "• Arahkan satu tangan ke kamera hingga indikator status berubah menjadi RECOGNIZED (#27AE60).\n" +
-            "• Panel informasi melayang di samping hologram dan tetap terbaca walau pelacakan sempat terputus.\n" +
-            "• Jika kondisi kamera/cahaya menyulitkan, gunakan tombol angka 1–5 sebagai cadangan.",
+            "S.A.F.E. AR (Signal Assistance & Field Emergency AR) mengenali 5 gestur tangan darurat secara otomatis dan menampilkan hologram 3D beserta panel informasi di sebelah kanan.\n\n" +
+            "• Arahkan satu tangan dengan jelas hingga indikator status berubah menjadi TERKONFIRMASI (#27AE60).\n" +
+            "• Panel informasi tetap berada pada posisi ruang dunia dan mudah dibaca walau pelacakan sempat terputus.\n" +
+            "• Bila pencahayaan atau sudut tangan menyulitkan, gunakan tombol angka 1–5 sebagai cadangan.",
             false),
         new OnboardingPageData(
             "5 Gestur Darurat yang Dikenali",
-            "Tunjukkan salah satu gestur di bawah ini dengan jelas di depan webcam:",
+            "Tunjukkan salah satu pose jari di bawah ini dengan jelas (atau tekan angka 1–5):",
             true),
         new OnboardingPageData(
-            "Kontrol Aksi & Fallback Keyboard",
-            "Anda dapat mengendalikan sinyal secara langsung lewat panel AR atau keyboard:\n\n" +
-            "• CLEAR SIGNAL (atau tombol [C]) : Membatalkan sinyal yang salah prediksi dan mereset panel.\n" +
-            "• RELEASE SUPPLY (atau tombol [R]) : Muncul KHUSUS saat gestur NEED_LOGISTICS aktif untuk menjatuhkan Supply Box ke Receiving Zone.\n" +
-            "• Tombol [1] – [5] : Mengaktifkan sinyal darurat secara manual jika tangan tidak terbaca.\n" +
-            "• Tombol [H] atau '? Panduan' : Membuka atau menutup panduan ini kapan saja.",
+            "Kontrol Aksi & Cadangan Papan Ketik",
+            "Anda dapat mengendalikan sinyal secara langsung lewat panel AR atau papan ketik:\n\n" +
+            "• BATALKAN SINYAL [C] : Membatalkan sinyal yang keliru dan mereset panel ke siap memindai.\n" +
+            "• JATUHKAN SUPLAI [R] : Muncul KHUSUS saat sinyal Butuh Logistik aktif untuk menjatuhkan kotak suplai ke zona hijau.\n" +
+            "• Tombol [1] – [5] : Mengaktifkan 5 sinyal darurat secara manual bila gestur tidak terbaca.\n" +
+            "• Tombol [H] / '? Panduan' : Membuka panduan ini kapan saja.  •  [F8] : Menampilkan panel performa.",
             false)
     };
 

@@ -746,7 +746,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Tangan terkepal (fist)  ->  First Aid Kit / P3K
+  m_Text: Tangan terkepal rapat  ->  Kotak P3K
 --- !u!1 &1809911357779410507
 GameObject:
   m_ObjectHideFlags: 0
@@ -900,7 +900,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Satu jari telunjuk (one)  ->  Evacuation Arrow
+  m_Text: 1 telunjuk tegak (lipat 4 jari lain)  ->  Panah Evakuasi
 --- !u!1 &1987762802494019815
 GameObject:
   m_ObjectHideFlags: 0
@@ -979,7 +979,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: '[5] NEED_LOGISTICS'
+  m_Text: '[5] LOGISTIK'
 --- !u!1 &2544794709224364170
 GameObject:
   m_ObjectHideFlags: 0
@@ -1563,7 +1563,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: '[3] EVACUATION'
+  m_Text: '[3] EVAKUASI'
 --- !u!1 &4873988534181380968
 GameObject:
   m_ObjectHideFlags: 0
@@ -1720,7 +1720,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: '[1] DANGER_STOP'
+  m_Text: '[1] BAHAYA'
 --- !u!1 &5097279650221690302
 GameObject:
   m_ObjectHideFlags: 0
@@ -1951,7 +1951,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: '[2] NEED_MEDICAL'
+  m_Text: '[2] MEDIS'
 --- !u!1 &6415664869396613932
 GameObject:
   m_ObjectHideFlags: 0
@@ -2105,7 +2105,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Ibu jari & telunjuk melingkar (ok)  ->  Safety Shield
+  m_Text: Ibu jari & telunjuk melingkar (OK)  ->  Perisai Aman
 --- !u!1 &6999450187233722866
 GameObject:
   m_ObjectHideFlags: 0
@@ -2184,7 +2184,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Tiga jari terangkat (three)  ->  Supply Box (dapat di-RELEASE)
+  m_Text: 3 jari tegak (telunjuk-tengah-manis)  ->  Kotak Suplai [R]
 --- !u!1 &7181559438898038853
 GameObject:
   m_ObjectHideFlags: 0
@@ -2862,7 +2862,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: '[4] SAFE'
+  m_Text: '[4] AMAN'
 --- !u!1 &8654696261075257874
 GameObject:
   m_ObjectHideFlags: 0
@@ -2941,7 +2941,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Telapak terbuka (palm)  ->  Warning Beacon
+  m_Text: Telapak terbuka 5 jari penuh  ->  Suar Bahaya
 --- !u!1 &8745142440761490102
 GameObject:
   m_ObjectHideFlags: 0

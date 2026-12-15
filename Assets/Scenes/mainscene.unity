@@ -1055,7 +1055,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a78212b9c21f4fd49a114c8bfad3c374, type: 3}
   m_Name:
   m_EditorClassIdentifier:
-  visibleOnStart: 1
+  visibleOnStart: 0
 --- !u!114 &1987001004
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -73,21 +73,36 @@ public class TrackingStatusUI : MonoBehaviour
         float confidenceThreshold = 0.6f,
         bool isConnected = true)
     {
+        int pct = Mathf.RoundToInt(Mathf.Clamp01(confidence) * 100f);
+
         if (!isConnected)
         {
-            SetState(TrackingState.Disconnected, "Koneksi Python terputus. Gunakan tombol 1-5 sebagai fallback.");
+            SetState(TrackingState.Disconnected, "Layanan deteksi terputus. Gunakan tombol 1-5 sebagai cadangan.");
             return;
         }
 
         if (!isTracking)
         {
-            SetState(TrackingState.TrackingLost, "Tangan tidak terdeteksi. Arahkan tangan ke kamera atau tekan 1-5.");
+            SetState(TrackingState.TrackingLost, "Tangan tidak terdeteksi. Arahkan ulang tangan atau tekan 1-5.");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(gestureLabel))
         {
-            SetState(TrackingState.Detecting, "Tangan terdeteksi, menstabilkan pembacaan gestur...");
+            if (confidence > 0.001f && confidence < confidenceThreshold)
+            {
+                SetState(
+                    TrackingState.LowConfidence,
+                    $"Keyakinan rendah ({pct}%). Tahan pose jari lebih jelas atau tekan 1-5.");
+            }
+            else
+            {
+                SetState(
+                    TrackingState.Detecting,
+                    pct > 0
+                        ? $"Menstabilkan pembacaan gestur ({pct}%)..."
+                        : "Tangan terdeteksi, sedang menstabilkan pembacaan gestur...");
+            }
             return;
         }
 
@@ -95,13 +110,17 @@ public class TrackingStatusUI : MonoBehaviour
         {
             SetState(
                 TrackingState.LowConfidence,
-                $"Keyakinan rendah ({Mathf.RoundToInt(confidence * 100f)}%). Tahan gestur lebih jelas.");
+                $"Keyakinan rendah ({pct}%). Tahan pose jari lebih jelas atau tekan 1-5.");
             return;
         }
 
+        string displayName = GestureInfoPanel.TryGetMetadata(gestureLabel, out GestureInfoPanel.GestureMetadata meta)
+            ? meta.DisplayTitle
+            : gestureLabel;
+
         SetState(
             TrackingState.Recognized,
-            $"Sinyal {gestureLabel} terkonfirmasi ({Mathf.RoundToInt(confidence * 100f)}%).");
+            $"Sinyal {displayName} aktif ({pct}%).");
     }
 
     /// <summary>
@@ -136,38 +155,38 @@ public class TrackingStatusUI : MonoBehaviour
         switch (state)
         {
             case TrackingState.Detecting:
-                title = "DETECTING";
-                defaultHint = "Membaca landmark tangan melalui kamera...";
+                title = "MENDETEKSI";
+                defaultHint = "Tangan terdeteksi, sedang menstabilkan pembacaan gestur...";
                 activeStatusColor = detectingColor;
                 break;
 
             case TrackingState.Recognized:
-                title = "RECOGNIZED";
-                defaultHint = "Gestur stabil dan aktif.";
+                title = "TERKONFIRMASI";
+                defaultHint = "Gestur stabil dan sinyal aktif.";
                 activeStatusColor = recognizedColor;
                 break;
 
             case TrackingState.LowConfidence:
-                title = "LOW CONFIDENCE";
-                defaultHint = "Keyakinan prediksi di bawah ambang batas.";
+                title = "KEYAKINAN RENDAH";
+                defaultHint = "Keyakinan prediksi masih di bawah ambang batas.";
                 activeStatusColor = lowConfidenceColor;
                 break;
 
             case TrackingState.TrackingLost:
-                title = "TRACKING LOST";
-                defaultHint = "Tangan tidak terdeteksi. Gunakan tombol 1-5 jika perlu.";
+                title = "TANGAN HILANG";
+                defaultHint = "Tangan keluar dari area baca. Posisikan ulang tangan atau tekan 1-5.";
                 activeStatusColor = lostColor;
                 break;
 
             case TrackingState.Disconnected:
-                title = "DISCONNECTED";
-                defaultHint = "Layanan AI Python tidak terhubung. Mode fallback 1-5 siap.";
+                title = "TERPUTUS";
+                defaultHint = "Layanan deteksi tidak terhubung. Mode cadangan tombol 1-5 siap dipakai.";
                 activeStatusColor = lostColor;
                 break;
 
             default:
-                title = "IDLE";
-                defaultHint = "Tunjukkan salah satu dari 5 gestur tangan ke kamera.";
+                title = "SIAP MEMINDAI";
+                defaultHint = "Tunjukkan 1 dari 5 gestur tangan, atau tekan tombol 1-5.";
                 activeStatusColor = idleColor;
                 break;
         }

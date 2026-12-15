@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// <summary>Connects Muthia's scene UI to the Python/Vuforia integration.</summary>
+/// <summary>Menghubungkan antarmuka scene utama dengan lapis integrasi S.A.F.E. AR.</summary>
 public sealed class SafeARUIBridge : MonoBehaviour
 {
     [SerializeField] private GestureReceiver receiver;
@@ -9,10 +9,25 @@ public sealed class SafeARUIBridge : MonoBehaviour
     [SerializeField] private Camera arCamera;
     [SerializeField] private HologramAnimationController statusPrefab;
 
+    private const float PanelDistanceMeters = 1.5f;
+    private const float MaxPanelWidthMeters = 0.56f;
+    private const float MaxPanelHeightMeters = 0.36f;
+    private const float MaxPanelViewportWidthFraction = 0.32f;
+    private const float MaxPanelViewportHeightFraction = 0.38f;
+    private const float RightViewportMarginFraction = 0.025f;
+    private const float MinPanelScale = 0.00075f;
+    private const float MaxPanelScale = 0.00115f;
+    private const float ButtonHeightUnits = 72f;
+
     private GestureInfoPanel infoPanel;
     private TrackingStatusUI statusHud;
     private ARPanelAnchor panelAnchor;
     private HologramAnimationController statusAnimator;
+    private int lastScreenWidth;
+    private int lastScreenHeight;
+    private float lastProjM00;
+    private float lastProjM11;
+    private bool panelFitted;
 
     private void Start()
     {
@@ -67,12 +82,11 @@ public sealed class SafeARUIBridge : MonoBehaviour
 
         if (panelAnchor != null)
         {
-            // Keep the world-space panel at its initial position; only holograms follow the hand.
+            // Keep the world-space panel at a safe world position inside the active camera frustum; only holograms follow the hand.
             panelAnchor.SetAnchorTarget(null);
             var canvas = panelAnchor.GetComponent<Canvas>();
             if (canvas != null) canvas.worldCamera = arCamera;
-            if (arCamera != null)
-                panelAnchor.SetWorldPosition(arCamera.transform.TransformPoint(new Vector3(0.46f, 0.05f, 1.5f)));
+            FitPanelToCameraFrustum();
             panelAnchor.SetTrackingActive(false);
         }
 
@@ -81,6 +95,73 @@ public sealed class SafeARUIBridge : MonoBehaviour
 
         if (receiver == null || gestureState == null || infoPanel == null || statusHud == null)
             Debug.LogWarning("SAFE-AR: UI belum terhubung lengkap ke scene utama.");
+    }
+
+    private void LateUpdate()
+    {
+        if (panelAnchor == null || arCamera == null) return;
+
+        Matrix4x4 proj = arCamera.projectionMatrix;
+        if (!panelFitted
+            || Screen.width != lastScreenWidth
+            || Screen.height != lastScreenHeight
+            || Mathf.Abs(proj.m00 - lastProjM00) > 0.001f
+            || Mathf.Abs(proj.m11 - lastProjM11) > 0.001f)
+        {
+            FitPanelToCameraFrustum();
+        }
+    }
+
+    private void FitPanelToCameraFrustum()
+    {
+        if (panelAnchor == null || arCamera == null) return;
+        if (arCamera.pixelWidth <= 0 || arCamera.pixelHeight <= 0) return;
+
+        var panelRect = panelAnchor.GetComponent<RectTransform>();
+        if (panelRect == null || panelRect.rect.width <= 1f || panelRect.rect.height <= 1f) return;
+
+        Vector3 centerWorld = arCamera.ViewportToWorldPoint(new Vector3(0.5f, 0.5f, PanelDistanceMeters));
+        Vector3 rightEdgeWorld = arCamera.ViewportToWorldPoint(new Vector3(1f, 0.5f, PanelDistanceMeters));
+        Vector3 topEdgeWorld = arCamera.ViewportToWorldPoint(new Vector3(0.5f, 1f, PanelDistanceMeters));
+
+        float halfFrustumW = Vector3.Distance(centerWorld, rightEdgeWorld);
+        float halfFrustumH = Vector3.Distance(centerWorld, topEdgeWorld);
+        if (halfFrustumW < 0.1f || halfFrustumH < 0.1f) return;
+
+        float fullFrustumW = halfFrustumW * 2f;
+        float fullFrustumH = halfFrustumH * 2f;
+
+        float targetW = Mathf.Min(MaxPanelWidthMeters, fullFrustumW * MaxPanelViewportWidthFraction);
+        float targetH = Mathf.Min(MaxPanelHeightMeters, fullFrustumH * MaxPanelViewportHeightFraction);
+        float fittedScale = Mathf.Min(targetW / panelRect.rect.width, targetH / panelRect.rect.height);
+
+        // Pastikan tombol terkecil (tinggi 72 unit UI) selalu >= 2,25 derajat pada jarak panel.
+        float minAngleScale = (2f * (PanelDistanceMeters + 0.15f) * Mathf.Tan(1.125f * Mathf.Deg2Rad)) / ButtonHeightUnits;
+        float finalScale = Mathf.Clamp(fittedScale, Mathf.Max(MinPanelScale, minAngleScale), MaxPanelScale);
+
+        panelAnchor.SetBaseScale(Vector3.one * finalScale);
+
+        float panelHalfW = panelRect.rect.width * finalScale * 0.5f;
+        float panelHalfH = panelRect.rect.height * finalScale * 0.5f;
+        float marginX = fullFrustumW * RightViewportMarginFraction;
+        float maxSafeX = Mathf.Max(0f, halfFrustumW - marginX - panelHalfW);
+        float desiredX = Mathf.Max(0.35f + panelHalfW + 0.04f, halfFrustumW * 0.52f);
+        float localX = Mathf.Min(desiredX, maxSafeX);
+
+        float maxSafeY = Mathf.Max(0.08f, halfFrustumH * 0.80f - panelHalfH);
+        float localY = Mathf.Clamp(halfFrustumH * 0.38f, 0.08f, maxSafeY);
+
+        Vector3 rightAxis = (rightEdgeWorld - centerWorld).normalized;
+        Vector3 upAxis = (topEdgeWorld - centerWorld).normalized;
+        Vector3 worldPos = centerWorld + rightAxis * localX + upAxis * localY;
+        panelAnchor.SetWorldPosition(worldPos);
+
+        Matrix4x4 proj = arCamera.projectionMatrix;
+        lastScreenWidth = Screen.width;
+        lastScreenHeight = Screen.height;
+        lastProjM00 = proj.m00;
+        lastProjM11 = proj.m11;
+        panelFitted = true;
     }
 
     private void OnDestroy()
@@ -111,11 +192,19 @@ public sealed class SafeARUIBridge : MonoBehaviour
     {
         if (gestureState != null && gestureState.IsFallback) return;
 
-        if (data == null || !data.tracking)
+        if (data == null)
+        {
+            if (statusAnimator != null) statusAnimator.SetTrackingLost(true);
+            if (infoPanel != null) infoPanel.SetDisconnected();
+            if (statusHud != null) statusHud.UpdateFromPrediction(false, "", 0f, 0.6f, false);
+            return;
+        }
+
+        if (!data.tracking)
         {
             if (statusAnimator != null) statusAnimator.SetTrackingLost(true);
             if (infoPanel != null) infoPanel.SetTrackingLost();
-            if (statusHud != null) statusHud.UpdateFromPrediction(false, "", 0f);
+            if (statusHud != null) statusHud.UpdateFromPrediction(false, "", 0f, 0.6f, true);
             return;
         }
 
@@ -129,8 +218,30 @@ public sealed class SafeARUIBridge : MonoBehaviour
         else
         {
             if (statusAnimator != null) statusAnimator.ShowDetecting();
-            if (infoPanel != null) infoPanel.UpdateGestureInfo("", 0f, true);
-            if (statusHud != null) statusHud.UpdateFromPrediction(true, "", 0f);
+            float rawConf = Mathf.Clamp01(data.confidence);
+            bool isLowConfidence = data.status == "LOW_CONFIDENCE" || (rawConf > 0.001f && rawConf < 0.6f);
+            int pct = Mathf.RoundToInt(rawConf * 100f);
+
+            if (infoPanel != null)
+                infoPanel.UpdateGestureInfo(data.gesture, rawConf, true, 0.6f);
+
+            if (statusHud != null)
+            {
+                if (isLowConfidence)
+                {
+                    statusHud.SetState(
+                        TrackingStatusUI.TrackingState.LowConfidence,
+                        $"Keyakinan rendah ({pct}%). Tahan pose jari lebih jelas atau tekan 1-5.");
+                }
+                else
+                {
+                    statusHud.SetState(
+                        TrackingStatusUI.TrackingState.Detecting,
+                        pct > 0
+                            ? $"Menstabilkan pembacaan gestur ({pct}%)..."
+                            : "Tangan terdeteksi, sedang menstabilkan pembacaan gestur...");
+                }
+            }
         }
     }
 
@@ -138,7 +249,7 @@ public sealed class SafeARUIBridge : MonoBehaviour
     {
         if (infoPanel != null)
             infoPanel.UpdateGestureInfo(label, confidence, true, 0.6f,
-                fallback ? "Fallback Keyboard" : "Python/MediaPipe");
+                fallback ? "Cadangan Papan Ketik" : "Pelacakan Gestur");
         if (statusHud != null)
             statusHud.UpdateFromPrediction(true, label, confidence);
     }

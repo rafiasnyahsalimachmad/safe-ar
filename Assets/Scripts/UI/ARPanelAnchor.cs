@@ -84,6 +84,17 @@ public class ARPanelAnchor : MonoBehaviour
         transform.position = worldPos;
     }
 
+    public void SetBaseScale(Vector3 newBaseScale)
+    {
+        if (newBaseScale.x <= 0f || newBaseScale.y <= 0f || newBaseScale.z <= 0f)
+        {
+            return;
+        }
+
+        baseLocalScale = newBaseScale;
+        transform.localScale = newBaseScale;
+    }
+
     public void SetInteractiveTargets(RectTransform[] targets)
     {
         interactiveTargets = targets;

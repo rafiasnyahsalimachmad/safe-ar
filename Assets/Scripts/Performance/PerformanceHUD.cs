@@ -28,8 +28,10 @@ public sealed class PerformanceHUD : MonoBehaviour
         if (!visible || Event.current.type != EventType.Repaint)
             return;
 
-        float width = Mathf.Max(0, Mathf.Min(380, Screen.width - 24));
-        var panel = new Rect(Screen.width - width - 12, Screen.height - 116, width, 104);
+        float width = Mathf.Max(0f, Mathf.Min(360f, Screen.width - 24f));
+        const float panelHeight = 104f;
+        float bottomMargin = Mathf.Max(82f, Screen.height * 0.105f);
+        var panel = new Rect(Screen.width - width - 12f, Screen.height - panelHeight - bottomMargin, width, panelHeight);
         GUI.Box(panel, "Performa SAFE-AR");
         double? ms = recorder.DisplayMilliseconds;
         string timing = ms.HasValue ? $"{ms.Value:F2} ms   |   {1000 / ms.Value:F1} FPS" : "Menunggu sampel frame";
